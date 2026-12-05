@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Hand Cricket",
+    "slug": "hand-cricket",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#071326"
+    },
+    "android": {
+      "package": "com.rakesh.handcricket",
+      "adaptiveIcon": {
+        "backgroundColor": "#071326"
+      }
+    },
+    "plugins": []
+  }
+}

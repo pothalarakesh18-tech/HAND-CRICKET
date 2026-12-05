@@ -1,20 +1,73 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { auth } from '../services/firebaseConfig';
+import { adjustBalance, claimDailyCoins, getOrCreateWallet } from '../services/walletService';
 import { DAILY_FREE_COINS } from '../utils/gameEngine';
 
 export default function ShopScreen() {
   const [claimedDaily, setClaimedDaily] = useState(false);
+  const [coins, setCoins] = useState(1000);
+  const [diamonds, setDiamonds] = useState(50);
 
-  const handleDailyClaim = () => {
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    getOrCreateWallet(uid)
+      .then((wallet) => {
+        const today = new Date().toISOString().slice(0, 10);
+        setCoins(wallet.coins);
+        setDiamonds(wallet.diamonds);
+        setClaimedDaily(wallet.lastDailyClaimDate === today);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleDailyClaim = async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    const result = await claimDailyCoins(uid);
+    setCoins(result.wallet.coins);
     setClaimedDaily(true);
-    Alert.alert('Daily Bonus Claimed!', `You received +${DAILY_FREE_COINS} Free Coins.`);
+    Alert.alert(
+      result.claimed ? 'Daily Bonus Claimed!' : 'Already Claimed',
+      result.claimed
+        ? `You received +${DAILY_FREE_COINS} Free Coins.`
+        : 'Come back tomorrow for another +100 Free Coins.'
+    );
+  };
+
+  const handleCoinPurchase = async (cost: number, itemLabel: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    if (coins < cost) {
+      Alert.alert('Not Enough Coins', `You need ${cost} Coins for ${itemLabel}.`);
+      return;
+    }
+    const updated = await adjustBalance(uid, -cost, 0);
+    setCoins(updated.coins);
+    Alert.alert('Equipped', `${itemLabel} unlocked!`);
+  };
+
+  const handleDiamondPurchase = async (cost: number, itemLabel: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    if (diamonds < cost) {
+      Alert.alert('Not Enough Diamonds', `You need ${cost} Diamonds for ${itemLabel}.`);
+      return;
+    }
+    const updated = await adjustBalance(uid, 0, -cost);
+    setDiamonds(updated.diamonds);
+    Alert.alert('Equipped', `${itemLabel} unlocked!`);
   };
 
   return (
     <LinearGradient colors={['#06142E', '#0B2859']} style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <Text style={styles.header}>STADIUM SHOP</Text>
+        <Text style={styles.balanceText}>
+          Wallet: {coins.toLocaleString()} Coins • {diamonds} Diamonds
+        </Text>
 
         <View style={styles.dailyBox}>
           <View>
@@ -35,7 +88,7 @@ export default function ShopScreen() {
           <Text style={styles.itemName}>Golden Champion Willow</Text>
           <TouchableOpacity
             style={styles.buyBtn}
-            onPress={() => Alert.alert('Equipped', 'Golden Champion Willow unlocked!')}
+            onPress={() => handleCoinPurchase(500, 'Golden Champion Willow')}
           >
             <Text style={styles.btnText}>500 Coins</Text>
           </TouchableOpacity>
@@ -46,7 +99,7 @@ export default function ShopScreen() {
           <Text style={styles.itemName}>Night Floodlight Arena</Text>
           <TouchableOpacity
             style={styles.diamondBtn}
-            onPress={() => Alert.alert('Equipped', 'Night Floodlight Arena unlocked!')}
+            onPress={() => handleDiamondPurchase(25, 'Night Floodlight Arena')}
           >
             <Text style={styles.btnText}>25 Diamonds</Text>
           </TouchableOpacity>
@@ -57,7 +110,13 @@ export default function ShopScreen() {
           <Text style={styles.itemName}>100 Diamonds Bundle</Text>
           <TouchableOpacity
             style={styles.buyBtn}
-            onPress={() => Alert.alert('Top-Up', 'Diamond bundle ready for checkout.')}
+            onPress={async () => {
+              const uid = auth.currentUser?.uid;
+              if (!uid) return;
+              const updated = await adjustBalance(uid, 0, 100);
+              setDiamonds(updated.diamonds);
+              Alert.alert('Top-Up Complete', '+100 Diamonds added to your wallet.');
+            }}
           >
             <Text style={styles.btnText}>Top Up</Text>
           </TouchableOpacity>
@@ -69,7 +128,8 @@ export default function ShopScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 18, paddingTop: 50 },
-  header: { fontSize: 22, fontWeight: '900', color: '#FFD700', marginBottom: 18 },
+  header: { fontSize: 22, fontWeight: '900', color: '#FFD700', marginBottom: 4 },
+  balanceText: { color: '#CBD5E1', fontSize: 13, fontWeight: '700', marginBottom: 16 },
   dailyBox: {
     flexDirection: 'row',
     justifyContent: 'space-between',

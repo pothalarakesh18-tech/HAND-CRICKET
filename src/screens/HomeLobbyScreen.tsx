@@ -1,13 +1,36 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { auth } from '../services/firebaseConfig';
+import { getOrCreateWallet } from '../services/walletService';
 
 export default function HomeLobbyScreen() {
   const navigation = useNavigation<any>();
   const [coins, setCoins] = useState(1000);
   const [diamonds, setDiamonds] = useState(50);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const uid = auth.currentUser?.uid;
+      if (!uid) return;
+
+      getOrCreateWallet(uid)
+        .then((wallet) => {
+          if (active) {
+            setCoins(wallet.coins);
+            setDiamonds(wallet.diamonds);
+          }
+        })
+        .catch(() => {});
+
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
 
   return (
     <LinearGradient colors={['#06142E', '#0B2859', '#0B4D26']} style={styles.container}>
